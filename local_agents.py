@@ -524,6 +524,17 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
             "- Recordar tus preguntas anteriores dentro de esta conversación"
         )
 
+    text = _normalize(raw_message)
+
+    # Nombre de la empresa
+    if _has_any(text, (
+            "nombre de la empresa", "nombre empresa", "razon social", "razón social",
+            "como se llama la empresa", "cómo se llama la empresa",
+            "cual es el nombre de la empresa", "cuál es el nombre de la empresa",
+            "quien es la empresa", "quién es la empresa",
+        )):
+        return "El nombre de la empresa es: Yumar Importaciones I.E.R.L"
+
     # Consultas de extremos por precio
     if _has_any(text, (
         "mas barato", "más barato", "producto mas barato", "producto más barato",
