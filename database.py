@@ -6,8 +6,12 @@ from pathlib import Path
 import sqlite3
 import unicodedata
 from datetime import datetime
+import os
 
-DB_PATH = Path(__file__).resolve().parent / "yumar_importaciones.db"
+if os.environ.get("VERCEL"):
+    DB_PATH = Path("/tmp/yumar_importaciones.db")
+else:
+    DB_PATH = Path(__file__).resolve().parent / "yumar_importaciones.db"
 
 PRODUCTOS_INICIALES = [
     ("YUM-HER-001", "Taladro Percutor Inalámbrico 20V", "MakitaPro", "TP-20V", "Herramientas", 389.00, "PEN", 28, 4, 8, "Pasillo A - Rack 01"),
@@ -369,3 +373,61 @@ def get_all_sessions(agent_key: str) -> list[dict]:
 if __name__ == "__main__":
     init_db()
     print(f"BD inicializada en {DB_PATH} con {len(list_all_products())} productos y {len(list_shipping_zones())} zonas.")
+
+def get_database_context(message: str) -> str:
+    """
+    Busca información relevante en SQLite para utilizarla
+    como contexto del agente.
+    """
+    productos = search_products(message)
+    zona = find_shipping_zone(message)
+    movimientos = list_recent_movements(limit=5)
+
+    partes = []
+
+    if productos:
+        partes.append("PRODUCTOS ENCONTRADOS EN LA BASE DE DATOS:")
+        for p in productos[:10]:
+            partes.append(
+                f"""
+SKU: {p['sku']}
+Producto: {p['nombre']}
+Marca: {p['marca']}
+Modelo: {p['modelo']}
+Categoría: {p['categoria']}
+Precio: S/ {p['precio_unitario']:.2f}
+Stock físico: {p['stock_fisico']}
+Stock reservado: {p['stock_reservado']}
+Stock disponible: {p['stock_disponible']}
+Estado: {p['estado']}
+Ubicación: {p['ubicacion']}
+"""
+            )
+
+    if zona:
+        partes.append(
+            f"""
+INFORMACIÓN DE ENVÍO:
+Zona: {zona['zona']}
+Tarifa: S/ {zona['tarifa']:.2f}
+Envío gratis desde: {zona['gratis_desde']}
+Tiempo de entrega: {zona['tiempo_entrega']}
+Detalle: {zona['detalle']}
+"""
+        )
+
+    if movimientos:
+        partes.append("ÚLTIMOS MOVIMIENTOS DE INVENTARIO:")
+        for m in movimientos:
+            partes.append(
+                f"{m['fecha']} | {m['producto_nombre']} | "
+                f"{m['tipo']} | Cantidad: {m['cantidad']}"
+            )
+
+    if not partes:
+        return (
+            "No se encontraron coincidencias en SQLite. "
+            "No inventes productos, precios, stock ni tarifas."
+        )
+
+    return "\n".join(partes)
