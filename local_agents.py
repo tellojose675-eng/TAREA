@@ -311,6 +311,47 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
             )
         return "\n".join(lines)
 
+    # 2. Producto más barato
+    if _has_any(text, (
+            "mas barato", "más barato", "producto mas barato", "producto más barato",
+            "mas bajo", "más bajo", "producto mas bajo", "producto más bajo",
+            "el mas bajo", "el más bajo", "el mas barato", "el más barato",
+            "menor precio", "precio mas bajo", "precio más bajo", "mas economico", "más económico",
+        )):
+        products = list_all_products()
+        if not products:
+            return "No tengo productos disponibles para determinar cuál es el más barato."
+        p = min(products, key=lambda item: item["precio_unitario"])
+        disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+        return (
+            "El producto más barato del catálogo vigente es:\n"
+            f"- {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n"
+            f"  Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}\n"
+            f"  Categoría: {p['categoria']}"
+        )
+
+    # 2. Lista de productos más baratos
+    if _has_any(text, (
+            "mas baratos", "más baratos", "productos mas baratos", "productos más baratos",
+            "mas bajos", "más bajos", "productos mas bajos", "productos más bajos",
+            "los mas bajos", "los más bajos", "los mas baratos", "los más baratos",
+        )):
+        products = sorted(
+            list_all_products(),
+            key=lambda item: item["precio_unitario"],
+        )
+        if not products:
+            return "No tengo productos disponibles para ordenarlos por precio."
+
+        lines = ["Los productos con los menores precios del catálogo vigente son:"]
+        for index, p in enumerate(products[:5], start=1):
+            disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+            lines.append(
+                f"{index}. {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n"
+                f"   Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}"
+            )
+        return "\n".join(lines)
+
     matches = search_products(raw_message)
     zone = find_shipping_zone(raw_message)
     qty = _extract_quantity(raw_message)
@@ -424,6 +465,8 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     # Consultas de extremos por precio
     if _has_any(text, (
         "mas barato", "más barato", "producto mas barato", "producto más barato",
+        "mas bajo", "más bajo", "producto mas bajo", "producto más bajo",
+        "el mas bajo", "el más bajo", "el mas barato", "el más barato",
         "menor precio", "precio mas bajo", "precio más bajo", "mas economico", "más económico",
     )):
         products = list_all_products()
