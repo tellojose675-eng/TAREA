@@ -54,6 +54,9 @@ AGENTS = {
 LOCAL_FALLBACK = (
     os.environ.get("LOCAL_FALLBACK", "true").lower() == "true"
 )
+USE_AZURE = (
+    os.environ.get("USE_AZURE", "false").lower() == "true"
+)
 
 # Estado independiente por sesión y agente
 _conversations = {}
@@ -360,6 +363,14 @@ Proporciona una respuesta clara y precisa.
 
     # Consultar Azure AI Foundry
     try:
+
+        if not USE_AZURE:
+            reply = get_local_reply(agent_key, clean_message, state)
+            save_message(session_id, agent_key, "bot", reply)
+            return jsonify({
+                "reply": reply,
+                "mode": "local_sqlite"
+            })
 
         if project is None:
             raise RuntimeError("Azure AI Foundry no está configurado")
