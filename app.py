@@ -422,11 +422,8 @@ Proporciona una respuesta clara y precisa.
                     state
                 )
 
-                # Añadir información de SQLite
-                reply += (
-                    "\n\nINFORMACIÓN DE LA BASE DE DATOS:\n"
-                    + database_context
-                )
+                # No repetir el contexto técnico de SQLite en respuestas locales.
+                # El motor local ya incluye únicamente los datos necesarios.
 
                 save_message(
                     session_id,
