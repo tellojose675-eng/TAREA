@@ -252,7 +252,7 @@ def chat():
 
         return jsonify({
             "error": "Mensaje no válido"
-        }), 400
+        ), 400
 
     clean_message = message.strip()
 
@@ -318,6 +318,46 @@ MENSAJE DEL CLIENTE:
 Proporciona una respuesta clara y precisa.
 """
 
+    prior_questions = state.get("user_questions", [])
+    history_context = ""
+    if prior_questions:
+        history_lines = [
+            f"{index}. {question}"
+            for index, question in enumerate(prior_questions, start=1)
+        ]
+        history_context = "\nPREGUNTAS ANTERIORES DEL USUARIO:\n" + "\n".join(history_lines)
+
+    full_message = f"""
+Eres el asistente virtual oficial de Yumar Importaciones.
+
+INSTRUCCIONES:
+
+1. Responde siempre en español.
+2. Utiliza los datos de SQLite como fuente de información comercial.
+3. No inventes productos.
+4. No inventes precios.
+5. No inventes cantidades de stock.
+6. No inventes marcas ni modelos.
+7. El stock disponible corresponde al stock físico menos el reservado.
+8. Si no encuentras un producto, informa que no aparece en el catálogo.
+9. Si preguntan por envíos, utiliza las tarifas proporcionadas.
+10. Responde de forma amable, profesional y comercial.
+11. No confundas información de otros productos.
+12. Si no hay datos suficientes, solicita una aclaración.
+
+INFORMACIÓN RECUPERADA DE SQLITE:
+
+{database_context}
+
+MENSAJE DEL CLIENTE:
+
+{clean_message}
+
+{history_context}
+
+Proporciona una respuesta clara y precisa.
+"""
+
     # Consultar Azure AI Foundry
     try:
 
@@ -348,9 +388,7 @@ Proporciona una respuesta clara y precisa.
             None
         )
 
-        state["user_questions"].append(
-            clean_message
-        )
+        state.setdefault("user_questions", []).append(clean_message)
 
         reply = response.output_text or "Sin respuesta"
 
@@ -410,7 +448,7 @@ Proporciona una respuesta clara y precisa.
 
         return jsonify({
             "error": "No se pudo consultar el agente"
-        }), 502
+        }, 502)
 
 
 # =====================================================

@@ -155,12 +155,19 @@ def _handle_memory_question(raw_message: str, prior_questions: list[str]) -> str
         (
             "primera pregunta", "primer pregunta", "primero que te pregunte",
             "primero te pregunte", "pregunta inicial", "primera consulta",
+            "segunda pregunta", "segundo pregunta", "tercera pregunta", "cuarta pregunta",
+            "quinta pregunta", "sexta pregunta", "septima pregunta", "octava pregunta",
+            "novena pregunta", "decima pregunta", "pregunta numero",
             "pregunta anterior", "ultima pregunta", "te pregunte antes",
             "que te pregunte", "cual fue mi pregunta", "historial",
             "preguntas anteriores", "resumen de preguntas",
         ),
     ) or (
-        ("primera" in text or "primero" in text or "anterior" in text or "antes" in text)
+        ("primera" in text or "primero" in text or "segunda" in text or
+         "tercera" in text or "cuarta" in text or "quinta" in text or
+         "sexta" in text or "septima" in text or "octava" in text or
+         "novena" in text or "decima" in text or "numero" in text or
+         "anterior" in text or "ultima" in text or "antes" in text)
         and ("pregunta" in text or "pregunte" in text or "consulta" in text or "dije" in text or "consulte" in text)
     )
 
@@ -178,6 +185,35 @@ def _handle_memory_question(raw_message: str, prior_questions: list[str]) -> str
 
     if "anterior" in text or "ultima" in text or "antes" in text or "recien" in text or "previa" in text:
         return f"Tu pregunta anterior fue:\n\"{prior_questions[-1]}\""
+
+    ordinal_names = {
+        "primera": 1, "primer": 1,
+        "segunda": 2, "segundo": 2,
+        "tercera": 3, "tercer": 3,
+        "cuarta": 4, "quinta": 5, "sexta": 6,
+        "septima": 7, "séptima": 7,
+        "octava": 8, "novena": 9, "decima": 10, "décima": 10,
+    }
+    requested_index = None
+    for name, index in ordinal_names.items():
+        if name in text:
+            requested_index = index
+            break
+
+    import re as _re
+    number_match = _re.search(r"(?:pregunta|consulta)\s+(?:numero\s*)?(\d{1,2})", text)
+    if number_match:
+        requested_index = int(number_match.group(1))
+
+    if requested_index is not None:
+        if requested_index < 1:
+            return "El número de pregunta debe ser mayor que cero."
+        if requested_index > len(prior_questions):
+            return (
+                f"Solo tengo registradas {len(prior_questions)} pregunta(s) anterior(es). "
+                f"La pregunta {requested_index} todavía no existe en esta conversación."
+            )
+        return f"La pregunta número {requested_index} fue:\n\"{prior_questions[requested_index - 1]}\""
 
     lines = ["Estas son las preguntas que me hiciste hasta ahora en esta conversación:"]
     for idx, q in enumerate(prior_questions, start=1):
@@ -271,9 +307,34 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     wants_price_or_stock = _has_any(text, ("precio", "precios", "cuesta", "cuestan", "vale", "valor", "stock", "disponible", "disponibilidad", "hay"))
     wants_catalog = _has_any(text, ("venden", "tenemos", "productos", "producto", "catalogo", "marcas", "modelos", "lista"))
 
+    # Producto(s) con precio máximo
+    asks_many_expensive = (
+        "cuales" in text or "cuáles" in text or "productos" in text
+    ) and _has_any(text, ("cuestan mas", "cuestan más", "mas caros", "más caros", "mayores precios"))
+    if asks_many_expensive:
+        products = sorted(list_all_products(), key=lambda item: item["precio_unitario"], reverse=True)
+        lines = ["Los productos con los mayores precios del catálogo vigente son:"]
+        for index, p in enumerate(products[:5], start=1):
+            disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+            lines.append(f"{index}. {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n   Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}")
+        return "\n".join(lines)
+
+    # Producto(s) con precio mínimo
+    asks_many_cheap = (
+        "cuales" in text or "cuáles" in text or "productos" in text
+    ) and _has_any(text, ("cuestan menos", "mas baratos", "más baratos", "menores precios", "mas bajos", "más bajos"))
+    if asks_many_cheap:
+        products = sorted(list_all_products(), key=lambda item: item["precio_unitario"])
+        lines = ["Los productos con los menores precios del catálogo vigente son:"]
+        for index, p in enumerate(products[:5], start=1):
+            disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+            lines.append(f"{index}. {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n   Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}")
+        return "\n".join(lines)
+
     # 1. Producto más caro
     if _has_any(text, (
             "mas caro", "más caro", "producto mas caro", "producto más caro",
+            "cuesta mas", "cuesta más", "cueste mas", "cueste más",
             "mayor precio", "precio mas alto", "precio más alto", "mas costoso", "más costoso",
         )):
         products = list_all_products()
@@ -291,6 +352,7 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     # 1. Lista de productos más caros
     if _has_any(text, (
             "mas caros", "más caros", "productos mas caros", "productos más caros",
+            "cuestan mas", "cuestan más", "cuales cuestan mas", "cuáles cuestan más",
             "mayores precios", "precios mas altos", "precios más altos",
             "productos costosos", "productos caros", "mas costosos", "más costosos",
         )):
@@ -314,7 +376,7 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     # 2. Producto más barato
     if _has_any(text, (
             "mas barato", "más barato", "producto mas barato", "producto más barato",
-            "mas bajo", "más bajo", "producto mas bajo", "producto más bajo",
+            "cueste menos", "cuestan menos", "coste menos", "cuesta menos",
             "el mas bajo", "el más bajo", "el mas barato", "el más barato",
             "menor precio", "precio mas bajo", "precio más bajo", "mas economico", "más económico",
         )):
@@ -333,7 +395,7 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     # 2. Lista de productos más baratos
     if _has_any(text, (
             "mas baratos", "más baratos", "productos mas baratos", "productos más baratos",
-            "mas bajos", "más bajos", "productos mas bajos", "productos más bajos",
+            "cuestan menos", "cuáles cuestan menos", "cuales cuestan menos",
             "los mas bajos", "los más bajos", "los mas baratos", "los más baratos",
         )):
         products = sorted(
@@ -465,7 +527,7 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     # Consultas de extremos por precio
     if _has_any(text, (
         "mas barato", "más barato", "producto mas barato", "producto más barato",
-        "mas bajo", "más bajo", "producto mas bajo", "producto más bajo",
+        "cueste menos", "cuestan menos", "coste menos", "cuesta menos",
         "el mas bajo", "el más bajo", "el mas barato", "el más barato",
         "menor precio", "precio mas bajo", "precio más bajo", "mas economico", "más económico",
     )):
