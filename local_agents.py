@@ -288,6 +288,29 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
             f"  Categoría: {p['categoria']}"
         )
 
+    # 1. Lista de productos más caros
+    if _has_any(text, (
+            "mas caros", "más caros", "productos mas caros", "productos más caros",
+            "mayores precios", "precios mas altos", "precios más altos",
+            "productos costosos", "productos caros", "mas costosos", "más costosos",
+        )):
+        products = sorted(
+            list_all_products(),
+            key=lambda item: item["precio_unitario"],
+            reverse=True,
+        )
+        if not products:
+            return "No tengo productos disponibles para ordenarlos por precio."
+
+        lines = ["Los productos con los mayores precios del catálogo vigente son:"]
+        for index, p in enumerate(products[:5], start=1):
+            disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+            lines.append(
+                f"{index}. {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n"
+                f"   Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}"
+            )
+        return "\n".join(lines)
+
     matches = search_products(raw_message)
     zone = find_shipping_zone(raw_message)
     qty = _extract_quantity(raw_message)
