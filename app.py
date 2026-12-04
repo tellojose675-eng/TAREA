@@ -252,7 +252,7 @@ def chat():
 
         return jsonify({
             "error": "Mensaje no válido"
-        ), 400
+        }), 400
 
     clean_message = message.strip()
 
