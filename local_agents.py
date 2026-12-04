@@ -271,6 +271,23 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
     wants_price_or_stock = _has_any(text, ("precio", "precios", "cuesta", "cuestan", "vale", "valor", "stock", "disponible", "disponibilidad", "hay"))
     wants_catalog = _has_any(text, ("venden", "tenemos", "productos", "producto", "catalogo", "marcas", "modelos", "lista"))
 
+    # 1. Producto más caro
+    if _has_any(text, (
+            "mas caro", "más caro", "producto mas caro", "producto más caro",
+            "mayor precio", "precio mas alto", "precio más alto", "mas costoso", "más costoso",
+        )):
+        products = list_all_products()
+        if not products:
+            return "No tengo productos disponibles para determinar cuál es el más caro."
+        p = max(products, key=lambda item: item["precio_unitario"])
+        disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+        return (
+            "El producto más caro del catálogo vigente es:\n"
+            f"- {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n"
+            f"  Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}\n"
+            f"  Categoría: {p['categoria']}"
+        )
+
     matches = search_products(raw_message)
     zone = find_shipping_zone(raw_message)
     qty = _extract_quantity(raw_message)
@@ -379,6 +396,23 @@ def _reply_importbot(raw_message: str, state: dict) -> str:
             "- Calcular cotizaciones con cantidad y tarifa de envío (recordando el producto que consultaste)\n"
             "- Informar zonas de envío, métodos de pago y pasos para comprar\n"
             "- Recordar tus preguntas anteriores dentro de esta conversación"
+        )
+
+    # Consultas de extremos por precio
+    if _has_any(text, (
+        "mas barato", "más barato", "producto mas barato", "producto más barato",
+        "menor precio", "precio mas bajo", "precio más bajo", "mas economico", "más económico",
+    )):
+        products = list_all_products()
+        if not products:
+            return "No tengo productos disponibles para determinar cuál es el más barato."
+        p = min(products, key=lambda item: item["precio_unitario"])
+        disp = f"{p['stock_disponible']} u. disponibles" if p["stock_disponible"] > 0 else "Sin stock disponible"
+        return (
+            "El producto más barato del catálogo vigente es:\n"
+            f"- {p['nombre']} ({p['marca']} {p['modelo']} | SKU: {p['sku']})\n"
+            f"  Precio: {_format_money(p['precio_unitario'])} | Stock: {disp}\n"
+            f"  Categoría: {p['categoria']}"
         )
 
     return (
